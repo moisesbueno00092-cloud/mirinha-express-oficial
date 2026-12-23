@@ -399,12 +399,36 @@ export default function ContasAPagarPanel() {
 
     const handleStatusChange = async (conta: ContaAPagar, isPaga: boolean) => {
         if (!firestore) return;
-        const docRef = doc(firestore, 'contas_a_pagar', conta.id);
-        await updateDoc(docRef, { estaPaga: isPaga });
-        toast({
-            title: `Conta ${isPaga ? 'marcada como paga' : 'marcada como em aberto'}.`,
-            description: conta.descricao,
-        });
+        try {
+            const batch = writeBatch(firestore);
+            batch.update(doc(firestore, 'contas_a_pagar', conta.id), { estaPaga: isPaga });
+
+            // Mantém as entradas de mercadorias vinculadas ao mesmo romaneio em sincronia
+            // (o fechamento de caixa e o histórico financeiro usam entradas com estaPaga = true).
+            if (conta.romaneioId) {
+                const entradasQuery = query(
+                    collection(firestore, 'entradas_mercadorias'),
+                    where('romaneioId', '==', conta.romaneioId)
+                );
+                const entradasSnapshot = await getDocs(entradasQuery);
+                entradasSnapshot.forEach((entradaDoc) => {
+                    batch.update(entradaDoc.ref, { estaPaga: isPaga });
+                });
+            }
+
+            await batch.commit();
+            toast({
+                title: `Conta ${isPaga ? 'marcada como paga' : 'marcada como em aberto'}.`,
+                description: conta.descricao,
+            });
+        } catch (error) {
+            console.error('Erro ao atualizar status da conta:', error);
+            toast({
+                variant: 'destructive',
+                title: 'Erro ao atualizar conta',
+                description: 'Não foi possível atualizar o status da conta. Tente novamente.',
+            });
+        }
     };
 
     const handleDeleteRequest = (conta: ContaAPagar) => {

@@ -115,6 +115,76 @@ export interface EntradaMercadoria {
   valorTotal: number;
   estaPaga?: boolean;
   romaneioId?: string;
+  /** Vínculo com o item do Controle de Estoque (quando lançada por lá). */
+  insumoId?: string;
+  /** Origem do lançamento. Ex.: 'estoque_semanal'. */
+  origem?: string;
+}
+
+// Controle de Estoque (Semanal)
+
+export type CategoriaEstoque =
+  | 'Despensa Seca'
+  | 'Freezers/Geladeiras'
+  | 'Embalagens/Delivery'
+  | 'Bebidas';
+
+export type UnidadeMedida = 'kg' | 'pacote' | 'caixa' | 'unidade';
+
+export interface InsumoEstoque {
+  id: string;
+  nome: string;
+  categoria: CategoriaEstoque;
+  unidadeMedida: UnidadeMedida;
+  estoqueMinimo: number;
+  custoUnitario?: number | null;
+  /** Ordem física dentro do local de armazenamento (opcional). */
+  ordemFisica?: number | null;
+  ativo: boolean;
+  criadoEm: string; // ISO string
+  atualizadoEm: string; // ISO string
+}
+
+export interface ItemFechamentoEstoque {
+  insumoId: string;
+  nome: string;
+  categoria: CategoriaEstoque;
+  unidadeMedida: UnidadeMedida;
+  saldoAnterior: number;
+  contagemInicial: boolean;
+  /** Compras lançadas desde a última contagem deste item. */
+  entradasSemana: number;
+  contagemAtual: number;
+  perdas: number;
+  /** (Saldo anterior + Entradas da semana) - Contagem atual. Null na contagem inicial. */
+  consumoReal: number | null;
+  /** Consumo real menos perdas/descartes informados. */
+  consumoAjustado: number | null;
+  estoqueMinimo: number;
+  abaixoMinimo: boolean;
+  custoUnitario: number | null;
+  valorEstoque: number | null;
+  ordemFisica?: number | null;
+}
+
+export interface TotaisFechamentoEstoque {
+  itensContados: number;
+  itensAbaixoMinimo: number;
+  itensComConsumo: number;
+  itensComPerdas: number;
+  valorEstoque: number;
+}
+
+export interface FechamentoEstoque {
+  id: string;
+  /** Data da contagem física (YYYY-MM-DD). */
+  dataContagem: string;
+  /** Momento em que o fechamento foi salvo (ISO). Também é a referência para o período seguinte. */
+  criadoEm: string;
+  criadoPor?: string | null;
+  observacoes?: string | null;
+  itens: ItemFechamentoEstoque[];
+  totais: TotaisFechamentoEstoque;
 }
 
 export interface Funcionario {

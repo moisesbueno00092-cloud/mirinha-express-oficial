@@ -138,7 +138,15 @@
             "precoUnitario": { "type": "number" },
             "valorTotal": { "type": "number" },
             "estaPaga": { "type": "boolean" },
-            "romaneioId": { "type": "string" }
+            "romaneioId": { "type": "string" },
+            "insumoId": {
+              "type": "string",
+              "description": "ID do item de estoque vinculado (quando a entrada é lançada pelo Controle de Estoque Semanal)."
+            },
+            "origem": {
+              "type": "string",
+              "description": "Origem do lançamento. Ex.: 'estoque_semanal'."
+            }
         },
         "required": ["produtoNome", "fornecedorId", "data", "quantidade", "precoUnitario", "valorTotal"]
     },
@@ -199,6 +207,104 @@
             "valorTotal": { "type": "number" }
         },
         "required": ["produtoNome", "quantidade", "valorTotal"]
+    },
+    "InsumoEstoque": {
+      "title": "Insumo de Estoque",
+      "description": "Item monitorado no Controle de Estoque (Semanal), com local de armazenamento, unidade de medida e estoque mínimo de segurança.",
+      "type": "object",
+      "properties": {
+        "nome": { "type": "string" },
+        "categoria": {
+          "type": "string",
+          "enum": ["Despensa Seca", "Freezers/Geladeiras", "Embalagens/Delivery", "Bebidas"],
+          "description": "Local de armazenamento; define a ordem física da contagem."
+        },
+        "unidadeMedida": {
+          "type": "string",
+          "enum": ["kg", "pacote", "caixa", "unidade"]
+        },
+        "estoqueMinimo": {
+          "type": "number",
+          "description": "Estoque mínimo de segurança. Abaixo dele o item entra na lista de compras sugerida."
+        },
+        "custoUnitario": {
+          "type": ["number", "null"],
+          "description": "Custo unitário opcional em R$. Usado para calcular o valor total em estoque."
+        },
+        "ordemFisica": {
+          "type": ["number", "null"],
+          "description": "Ordem opcional na prateleira dentro do local."
+        },
+        "ativo": { "type": "boolean" },
+        "criadoEm": { "type": "string", "format": "date-time" },
+        "atualizadoEm": { "type": "string", "format": "date-time" }
+      },
+      "required": ["nome", "categoria", "unidadeMedida", "estoqueMinimo", "ativo", "criadoEm", "atualizadoEm"]
+    },
+    "ItemFechamentoEstoque": {
+      "title": "Item do Fechamento de Estoque",
+      "description": "Foto (snapshot) de um item no momento da contagem semanal, com saldos, consumo calculado e perdas.",
+      "type": "object",
+      "properties": {
+        "insumoId": { "type": "string" },
+        "nome": { "type": "string" },
+        "categoria": { "type": "string" },
+        "unidadeMedida": { "type": "string" },
+        "saldoAnterior": { "type": "number" },
+        "contagemInicial": {
+          "type": "boolean",
+          "description": "True na primeira contagem do item (apenas define o saldo base; consumo fica nulo)."
+        },
+        "entradasSemana": {
+          "type": "number",
+          "description": "Soma das compras do item lançadas desde a última contagem."
+        },
+        "contagemAtual": { "type": "number" },
+        "perdas": { "type": "number" },
+        "consumoReal": {
+          "type": ["number", "null"],
+          "description": "(saldoAnterior + entradasSemana) - contagemAtual; nulo na contagem inicial."
+        },
+        "consumoAjustado": {
+          "type": ["number", "null"],
+          "description": "consumoReal - perdas; nulo na contagem inicial."
+        },
+        "estoqueMinimo": { "type": "number" },
+        "abaixoMinimo": { "type": "boolean" },
+        "custoUnitario": { "type": ["number", "null"] },
+        "valorEstoque": { "type": ["number", "null"] },
+        "ordemFisica": { "type": ["number", "null"] }
+      },
+      "required": ["insumoId", "nome", "categoria", "unidadeMedida", "saldoAnterior", "contagemInicial", "entradasSemana", "contagemAtual", "perdas", "consumoReal", "consumoAjustado", "estoqueMinimo", "abaixoMinimo"]
+    },
+    "TotaisFechamentoEstoque": {
+      "title": "Totais do Fechamento de Estoque",
+      "type": "object",
+      "properties": {
+        "itensContados": { "type": "number" },
+        "itensAbaixoMinimo": { "type": "number" },
+        "itensComConsumo": { "type": "number" },
+        "itensComPerdas": { "type": "number" },
+        "valorEstoque": { "type": "number" }
+      },
+      "required": ["itensContados", "itensAbaixoMinimo", "itensComConsumo", "itensComPerdas", "valorEstoque"]
+    },
+    "FechamentoEstoque": {
+      "title": "Fechamento de Estoque Semanal",
+      "description": "Contagem física semanal finalizada. O campo criadoEm é a referência para o período seguinte (compras lançadas depois dele entram na próxima contagem).",
+      "type": "object",
+      "properties": {
+        "dataContagem": { "type": "string", "format": "date" },
+        "criadoEm": { "type": "string", "format": "date-time" },
+        "criadoPor": { "type": ["string", "null"] },
+        "observacoes": { "type": ["string", "null"] },
+        "itens": {
+          "type": "array",
+          "items": { "$ref": "#/entities/ItemFechamentoEstoque" }
+        },
+        "totais": { "$ref": "#/entities/TotaisFechamentoEstoque" }
+      },
+      "required": ["dataContagem", "criadoEm", "itens", "totais"]
     }
   },
   "auth": {
@@ -267,7 +373,23 @@
         "definition": {
             "entityName": "EntradaMercadoria",
             "schema": { "$ref": "#/entities/EntradaMercadoria" },
-            "description": "Histórico de todas as entradas de mercadorias para consulta de preços."
+            "description": "Histórico de todas as entradas de mercadorias para consulta de preços. Também recebe as compras lançadas pelo Controle de Estoque (insumoId/origem = 'estoque_semanal') e as entradas de romaneios."
+        }
+      },
+      {
+        "path": "/estoque_insumos/{insumoId}",
+        "definition": {
+            "entityName": "InsumoEstoque",
+            "schema": { "$ref": "#/entities/InsumoEstoque" },
+            "description": "Itens monitorados no Controle de Estoque (Semanal), com local, unidade, estoque mínimo e custo unitário opcional."
+        }
+      },
+      {
+        "path": "/estoque_fechamentos/{fechamentoId}",
+        "definition": {
+            "entityName": "FechamentoEstoque",
+            "schema": { "$ref": "#/entities/FechamentoEstoque" },
+            "description": "Histórico das contagens físicas semanais com snapshot dos itens, consumo calculado, perdas e totais."
         }
       },
       {

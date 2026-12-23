@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Box, HandCoins, Users, Wrench, ShieldX, Loader2 } from 'lucide-react';
+import { ArrowLeft, Box, ClipboardList, HandCoins, Users, Wrench, ShieldX, Loader2 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -12,6 +12,7 @@ import HelpSheet from '@/components/help-sheet';
 import PasswordDialog from '@/components/password-dialog';
 
 import MercadoriasPanel from '@/components/admin/mercadorias-panel';
+import EstoqueSemanalPanel from '@/components/admin/estoque-semanal-panel';
 import ContasAPagarPanel from '@/components/admin/contas-a-pagar-panel';
 import FechamentoCaixaPanel from '@/components/admin/fechamento-caixa-panel';
 import HistoricoFinanceiroPanel from '@/components/admin/historico-financeiro-panel';
@@ -87,17 +88,24 @@ function AdminPageContent() {
             </Link>
             <div>
               <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Gestão Administrativa</h1>
-              <p className="text-muted-foreground">Controle de mercadorias, contas e RH.</p>
+              <p className="text-muted-foreground">Controle de mercadorias, estoque semanal, contas e RH.</p>
             </div>
           </div>
         </header>
 
         <main>
           <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
-            <TabsList className="grid w-full grid-cols-3 h-auto">
+            <TabsList className="grid w-full grid-cols-2 h-auto gap-1 lg:grid-cols-4">
               <TabsTrigger value="mercadorias" className="flex flex-col sm:flex-row gap-2 py-2">
                 <Box className="h-5 w-5" />
                 <span>Mercadorias</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="estoque"
+                className="flex flex-col sm:flex-row gap-2 py-2 whitespace-normal leading-tight"
+              >
+                <ClipboardList className="h-5 w-5 shrink-0" />
+                <span>Controle de Estoque (Semanal)</span>
               </TabsTrigger>
               <TabsTrigger value="financeiro" className="flex flex-col sm:flex-row gap-2 py-2">
                 <HandCoins className="h-5 w-5" />
@@ -122,6 +130,9 @@ function AdminPageContent() {
                   <MercadoriasPanel />
                 </CardContent>
               </Card>
+            </TabsContent>
+            <TabsContent value="estoque" className="space-y-4 pt-4">
+              <EstoqueSemanalPanel />
             </TabsContent>
             <TabsContent value="financeiro" className="space-y-4 pt-4">
               <Accordion type="multiple" className="w-full space-y-4">
